@@ -55,7 +55,7 @@
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
     "pg": "^8.16.3",
-    "pino": "^8.21.0",
+    "pino": "^10.3.1",
     "pino-pretty": "^11.3.0",
     "reflect-metadata": "^0.2.2",
     "rimraf": "^6.1.2",
