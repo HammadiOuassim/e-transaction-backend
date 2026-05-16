@@ -1,0 +1,74 @@
+services:
+
+  ### DB ################################################
+  db:
+    image: postgres:16-alpine
+    restart: always
+    environment:
+      POSTGRES_PASSWORD: secret
+      POSTGRES_DB: api
+    volumes:
+      - ./.data/db:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d api"]
+      interval: 3s
+      timeout: 5s
+      retries: 15
+      start_period: 10s
+
+  ### Redis ################################################
+  redis:
+    build: ./redis
+    volumes:
+      - ./.data/redis:/data
+    ports:
+      - "6379:6379"
+
+  ### Mail trap ################################################
+  mailhog:
+    image: mailhog/mailhog
+    restart: always
+    ports: ['1025:1025', '8025:8025']
+
+  ### NestJS API ################################################
+  # Build fails with EROFS on npm ci: free Docker disk, `docker builder prune`, restart Docker Desktop,
+  # or try once with legacy builder: `$env:DOCKER_BUILDKIT=0` (PowerShell) then `docker compose build api`.
+  api:
+    build:
+      context: ../api
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: "3000"
+      APP_ENV: dev
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_USER: postgres
+      DB_PASSWORD: secret
+      DB_NAME: api
+      JWT_SECRET: secret
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ""
+      LOG_LEVEL: debug
+      CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+      THROTTLE_TTL_MS: "60000"
+      THROTTLE_LIMIT: "100"
+      THROTTLE_AUTH_TTL_MS: "60000"
+      THROTTLE_AUTH_LIMIT: "10"
+      MAIL_FROM: no-reply@nestjs-starter-kit.smtp.com
+      MAIL_HOST: mailhog
+      MAIL_PORT: "1025"
+      MAIL_AUTH_USER: any-user
+      MAIL_AUTH_PASS: any-password
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      mailhog:
+        condition: service_started
